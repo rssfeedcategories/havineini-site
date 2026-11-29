@@ -1,6 +1,7 @@
 {
  "_about": "Shiurim already reported by check_categories.py (id -> reason).",
  "ids": {
-  "04464354-933f-4666-b41e-7d9671e113b7": "other-category"
+  "04464354-933f-4666-b41e-7d9671e113b7": "other-category",
+  "a0165c2d-7a8c-4b4f-9461-85106af33056": "no-category"
  }
 }
