@@ -79,7 +79,10 @@ def main():
         cats = e.get("cats") or []
         t = norm(e.get("t", ""))
         guess = next((c for p, c in bc.TITLE_RULES if norm(p) in t), None)
-        if not cats:
+        if not cats and bc.series_of(e.get("t", "")):
+            found.append(("moved", g, e, f"in **no category** on Libsyn – placed under "
+                          f"**{bc.series_of(e.get('t', ''))}** automatically by its title (nothing to do)"))
+        elif not cats:
             found.append(("no-category", g, e, "in the main feed but in **no category** on Libsyn"
                           + (f" – the title suggests **{guess}**" if guess else "")))
         elif all(c in bc.WEAK for c in cats) and bc.series_of(e.get("t", "")):
