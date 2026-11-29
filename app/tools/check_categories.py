@@ -12,11 +12,13 @@ Shiurim filed only under Daily Shiur/GENERAL/הודעות whose title starts wit
 series name are moved by build_catalog.py on its own (we can't change Libsyn);
 those are listed as "moved automatically, nothing to do". Shiurim in
 catalog/category_fixes.json (moved by hand) are skipped.
+Also reports a category that is new on the Libsyn site (its menu) and not yet
+a row in podcast-feeds' Havineni_RSS_Feed.xlsx (--cats DIR), e.g. תהילים on Nov 29.
 Each shiur is reported once (catalog/alerts_sent.json remembers them).
 
 Writes the issue text to --out (nothing written = nothing new to report).
 """
-import argparse, datetime, json, pathlib, sys
+import argparse, datetime, json, pathlib, re, sys, urllib.parse, urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build_catalog as bc
@@ -36,9 +38,29 @@ def load(p, default):
         return default
 
 
+LIBSYN_SITE = "https://lomdotchasidut.libsyn.com/"
+
+
+def new_libsyn_categories(cats_dir):
+    """Categories in the Libsyn site menu that are not rows in the podcast-feeds Excel."""
+    import openpyxl
+    ws = openpyxl.load_workbook(pathlib.Path(cats_dir) / "Havineni_RSS_Feed.xlsx").active
+    have = {norm(str(r[0])) for r in ws.iter_rows(min_row=2, values_only=True) if r and r[0]}
+    req = urllib.request.Request(LIBSYN_SITE, headers={"User-Agent": "Mozilla/5.0"})
+    html = urllib.request.urlopen(req, timeout=60).read().decode("utf-8", "ignore")
+    menu = {}
+    for href in re.findall(r'href="(/category/[^"]+)"', html):
+        name = urllib.parse.unquote_plus(href.split("/category/", 1)[1]).strip()
+        menu.setdefault(name, LIBSYN_SITE.rstrip("/") + "/podcast" + href)
+    if len(menu) < 10:
+        raise RuntimeError(f"Libsyn menu looks wrong ({len(menu)} categories)")
+    return {n: u for n, u in menu.items() if norm(n) not in have}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    ap.add_argument("--cats", default=None, help="podcast-feeds checkout (for new Libsyn categories)")
     a = ap.parse_args()
     now = datetime.datetime.now(datetime.timezone.utc)
     eps = bc.load_archive()["episodes"]
@@ -69,6 +91,17 @@ def main():
             hit = next((w for w in words if norm(w) in t), None)
             if hit:
                 found.append(("watch-word", g, e, f"title mentions **{hit}** (filed under {', '.join(cats)}) – new category?"))
+
+    if a.cats:
+        try:
+            for name, url in new_libsyn_categories(a.cats).items():
+                key = "category:" + name
+                if key not in sent["ids"]:
+                    found.append(("new-category", key, {"d": now.isoformat(), "t": f"New Libsyn category: {name}"},
+                                  f"on the Libsyn site but **not yet in the app** – tell Claude to add it "
+                                  f"([Libsyn page]({url}))"))
+        except Exception as ex:
+            print(f"WARNING: Libsyn category menu not checked ({ex})")
 
     if not found:
         print("nothing new to report")

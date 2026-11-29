@@ -53,7 +53,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/check_categories.py --out "$RUNNER_TEMP/alert.md" || { echo "::warning::category check failed"; exit 0; }
+          pip install -q openpyxl && python3 tools/check_categories.py --out "$RUNNER_TEMP/alert.md" --cats ../_cats || { echo "::warning::category check failed"; exit 0; }
           if [ -s "$RUNNER_TEMP/alert.md" ]; then
             gh issue create --repo "${{ github.repository }}" \
               --title "Havineini: shiurim to check ($(date -u '+%b %-d'))" \

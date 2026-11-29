@@ -1,7 +1,4 @@
 {
- "_about": "Title words that may need their own category: a new shiur with one of these in its title is reported to Izzy once (check_categories.py).",
- "words": [
-  "תהלים",
-  "תהילים"
- ]
+ "_about": "Title words that may need their own category: a new shiur with one of these in its title is reported to Izzy once (check_categories.py). תהלים/תהילים removed Nov 29 - it is a category now.",
+ "words": []
 }
