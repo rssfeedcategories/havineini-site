@@ -142,10 +142,13 @@ def section_order(cat, present):
     """Order of the sections that exist in this category."""
     if cat == "הבינני בהלכה":
         return [s for s in MB_PARTS if s in present]
-    if cat == "דף היומי":
-        return ["מסכת " + m for m in SHAS if "מסכת " + m in present]
-    if cat == "תלמוד ירושלמי":
-        return ["מסכת " + m for m in YERUSHALMI if "מסכת " + m in present]
+    if cat in ("דף היומי", "תלמוד ירושלמי"):
+        out = []
+        for m in (SHAS if cat == "דף היומי" else YERUSHALMI):
+            base = "מסכת " + m
+            out += [base] if base in present else []
+            out += sorted(x for x in present if x.startswith(base + ROUND_SEP))
+        return out
     if cat == "ספר חפץ חיים":
         return [s for s in CHAFETZ if s in present]
     if cat == "חובת הלבבות":
@@ -370,6 +373,36 @@ def inherit_sections(eps):
     return moved
 
 EPOCH0 = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+# A masechta learned again years later (Izzy, Dec 30 2026: מסכת שבת 2020 and again
+# from Dec 2026) is kept as its own round, so the list, next/previous and My Shiurim
+# don't jump between daf ב of 2020 and daf ב of now. A gap of more than ROUND_GAP
+# days between two shiurim of the same masechta starts a new round; the first round
+# keeps the plain name, later ones are "מסכת שבת – מחזור ב'" etc.
+ROUND_CATS = {"דף היומי", "תלמוד ירושלמי"}
+ROUND_GAP = 300
+ROUND_SEP = " – מחזור "
+
+def split_rounds(eps):
+    groups = collections.defaultdict(list)
+    for e in eps:
+        if e["c"] in ROUND_CATS and e["s"] and e.get("dt"):
+            groups[(e["c"], e["s"][0])].append(e)
+    split = 0
+    for (cat, sec), lst in groups.items():
+        lst.sort(key=lambda e: e["dt"])
+        rnd, prev = 1, None
+        for e in lst:
+            if prev is not None and (e["dt"] - prev).days > ROUND_GAP:
+                rnd += 1
+            prev = e["dt"]
+            if rnd > 1:
+                e["s"] = [f"{sec}{ROUND_SEP}{heb_display(rnd)}"] + e["s"][1:]
+                split += 1
+    return split
+
+def base_section(sec):
+    return sec.split(ROUND_SEP)[0] if sec else sec
+
 def ts(e):
     return (e.get("dt") or EPOCH0).timestamp()
 
@@ -514,6 +547,7 @@ def main():
     for e in items:
         classify(e, fixes)
     inherited = inherit_sections(items)
+    rounds = split_rounds(items)
     meta = build(items)
     icons = load_json(HERE / "catalog" / "category_icons.json", {})
     for m in meta:
@@ -543,7 +577,7 @@ def main():
         if e["p"] and e["s"]: r["p"] = [level3_label(LEVEL3[e["c"]], n) for n in e["p"]]
         # View PDF: Daf Yomi -> HebrewBooks Vilna Shas pages (masechta number = Shas order)
         if e["c"] == "דף היומי" and e["s"]:
-            mas = e["s"][0].replace("מסכת ", "")
+            mas = base_section(e["s"][0]).replace("מסכת ", "")
             am = gemara_amudim(e["t"])
             if mas in SHAS and am:
                 r["pg"] = {"src": "hb-shas", "m": SHAS.index(mas) + 1, "pages": am}
@@ -576,6 +610,7 @@ def main():
         guessed = [e for e in items if e.get("guessed")]
         nosec = collections.Counter(e["c"] for e in items if not e["s"] and any(m["name"] == e["c"] and m["sections"] for m in meta))
         rep = log + ["", f"sections inherited from previous shiur: {inherited}",
+                     f"shiurim in a later round of a masechta (מחזור ב' ...): {rounds}",
                      f"category guessed from title (not in any category list yet): {len(guessed)}"]
         rep += [f"  {e['d']}  {e['c']}  <-  {e['t']}" for e in sorted(guessed, key=lambda e: -ts(e))[:40]]
         moved = [e for e in items if e.get("moved")]
