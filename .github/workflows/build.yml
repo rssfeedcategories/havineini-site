@@ -47,7 +47,7 @@ jobs:
         run: cat app/catalog_report.txt || true
 
       # Shiurim that may need a different category: ask Izzy (GitHub issue ->
-      # notification + email). Each shiur is reported once (alerts_sent.json).
+      # one notification + email). Each shiur is reported once (alerts_sent.json).
       - name: Category check
         working-directory: app
         env:
@@ -55,11 +55,10 @@ jobs:
         run: |
           pip install -q openpyxl && python3 tools/check_categories.py --out "$RUNNER_TEMP/alert.md" --cats ../_cats || { echo "::warning::category check failed"; exit 0; }
           if [ -s "$RUNNER_TEMP/alert.md" ]; then
+            # One email only: Izzy is @mentioned in the text (assigning sent a second "Assigned" email).
             gh issue create --repo "${{ github.repository }}" \
               --title "Havineini: shiurim to check ($(date -u '+%b %-d'))" \
-              --body-file "$RUNNER_TEMP/alert.md" --assignee rssfeedcategories \
-              || gh issue create --repo "${{ github.repository }}" \
-                   --title "Havineini: shiurim to check ($(date -u '+%b %-d'))" --body-file "$RUNNER_TEMP/alert.md" \
+              --body-file "$RUNNER_TEMP/alert.md" \
               || { echo "::warning::could not open the issue - keeping the shiurim for the next run"; git checkout -- catalog/alerts_sent.json || true; }
           fi
 

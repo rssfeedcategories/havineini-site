@@ -110,8 +110,9 @@ def main():
         print("nothing new to report")
         return
     ask = any(r != "moved" for r, *_ in found)
-    lines = ["Hi Izzy – the daily check found shiurim that may need a different category:" if ask
-             else "Hi Izzy – FYI, these shiurim were moved to their series automatically:", ""]
+    # @mention = the one notification/email Izzy gets (no assignee, which sent a second email)
+    lines = ["@rssfeedcategories Hi Izzy – the daily check found shiurim that may need a different category:" if ask
+             else "@rssfeedcategories Hi Izzy – FYI, these shiurim were moved to their series automatically:", ""]
     for reason, g, e, text in sorted(found, key=lambda x: x[2].get("d", ""), reverse=True):
         lines.append(f"- {e.get('d', '')[:10]} · **{e.get('t', '').strip()}**  \n  {text}")
     lines += ["",
